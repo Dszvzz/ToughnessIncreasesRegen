@@ -1,0 +1,13 @@
+# .NET / C#
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+
+# Built mod DLLs copied into the staging folder (publish via Releases/CI instead)
+mod/*/*.dll
+
+# Local game/engine overrides
+meitou.local.json

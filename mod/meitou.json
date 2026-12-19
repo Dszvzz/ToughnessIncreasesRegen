@@ -1,0 +1,9 @@
+{
+  "id": "toughness-increases-regen",
+  "name": "Toughness increases regeneration rate",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "gameVersion": ">=0.33.0",
+  "assemblies": ["ToughnessIncreasesRegen.dll"],
+  "entry": "Meitou.ToughnessIncreasesRegen.ToughnessIncreasesRegenMod"
+}
