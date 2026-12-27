@@ -8,19 +8,19 @@ public sealed class ToughnessIncreasesRegenSettings
 {
     [Setting(
         "Toughness regeneration bonus (0.1% per point)",
-        Hint = "10 = +1.0% limb regeneration speed per Toughness point (100 Toughness = +100% / 2x speed).",
+        Hint = "10 = +1.0% limb regeneration speed per Toughness point (100 Toughness = +100% speed / 2x speed).",
         Min = 0,
         Max = 100,
         Step = 1)]
-    public int ToughnessBonusTenthsPercent { get; set; } = 10;
+    public int ToughnessBonusTenthsPercent { get; set; } = 15;
 
     [Setting(
         "Strength regeneration bonus (0.1% per point)",
-        Hint = "5 = +0.5% limb regeneration speed per Strength point (100 Strength = +50% speed).",
+        Hint = "10 = +1.0% limb regeneration speed per Strength point (100 Strength = +100% speed / 2x speed).",
         Min = 0,
         Max = 100,
         Step = 1)]
-    public int StrengthBonusTenthsPercent { get; set; } = 5;
+    public int StrengthBonusTenthsPercent { get; set; } = 10;
 
     [Setting(
         "Apply to robotic limbs & Skeletons",
@@ -77,7 +77,7 @@ public sealed class ToughnessIncreasesRegenSystem : ITickSystem
             return;
         }
 
-        float gameHours = dt / SecondsPerGameHour;
+        float baseTickRate = BasePercentPerGameHour * (dt / SecondsPerGameHour);
         bool affectRobotics = _settings.AffectRobotics;
         var table = world.Characters;
 
@@ -104,14 +104,25 @@ public sealed class ToughnessIncreasesRegenSystem : ITickSystem
                 continue;
             }
 
-            float raceHealRate = MathF.Max(0.1f, cold.Race.HealRate);
-            float effectiveRate = raceHealRate * bonusMultiplier * BasePercentPerGameHour * gameHours;
-
             var parts = medical.Parts;
-            for (int i = 0; i < parts.Count; i++)
+            int partCount = parts.Count;
+            
+            // Defer calculating effectiveRate until we confirm at least one limb needs healing
+            float effectiveRate = 0f;
+            bool rateCalculated = false;
+
+            for (int i = 0; i < partCount; i++)
             {
                 var part = parts[i];
                 if (part is null || part.Limb != LimbState.Original)
+                {
+                    continue;
+                }
+
+                // Early exit: skip healthy or unbandaged limbs immediately
+                bool hasStun = part.Stun > 0f;
+                bool hasBandagedCut = part.Bandage > 0f && part.Flesh < part.MaxHp;
+                if (!hasStun && !hasBandagedCut)
                 {
                     continue;
                 }
@@ -127,16 +138,23 @@ public sealed class ToughnessIncreasesRegenSystem : ITickSystem
                     continue;
                 }
 
+                if (!rateCalculated)
+                {
+                    float raceHealRate = MathF.Max(0.1f, cold.Race.HealRate);
+                    effectiveRate = raceHealRate * bonusMultiplier * baseTickRate;
+                    rateCalculated = true;
+                }
+
                 float healAmount = maxHp * effectiveRate;
 
                 // Heal stun damage (Stun counts upward from 0; 0 = no stun damage)
-                if (part.Stun > 0f)
+                if (hasStun)
                 {
                     part.Stun = MathF.Max(0f, part.Stun - healAmount);
                 }
 
                 // Heal bandaged cut damage (Flesh counts down from MaxHp; Bandage tracks bandaged damage)
-                if (part.Flesh < maxHp && part.Bandage > 0f)
+                if (hasBandagedCut)
                 {
                     float fleshMissing = maxHp - part.Flesh;
                     float heal = MathF.Min(healAmount, MathF.Min(fleshMissing, part.Bandage));
