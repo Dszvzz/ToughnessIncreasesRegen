@@ -5,8 +5,13 @@ using Meitou.Simulation.Bodies;
 namespace Meitou.ToughnessIncreasesRegen;
 
 public sealed class ToughnessIncreasesRegenSettings
-{
-    [Setting(
+{	
+	[Setting(
+        "Enable mod",
+        Hint = "Toggles the Toughness and Strength limb regeneration bonus on or off.")]
+    public bool Enabled { get; set; } = true;
+    
+	[Setting(
         "Toughness regeneration bonus (0.1% per point)",
         Hint = "10 = +1.0% limb regeneration speed per Toughness point (100 Toughness = +100% speed / 2x speed).",
         Min = 0,
@@ -63,6 +68,12 @@ public sealed class ToughnessIncreasesRegenSystem : ITickSystem
 
     public void Schedule(World world)
     {
+		//Early exit if mod is disabled on the menu
+		if (!_settings.Enabled)
+        {
+            return;
+        }
+		
         float toughnessRate = _settings.ToughnessBonusTenthsPercent * TenthsPercentToMultiplier;
         float strengthRate = _settings.StrengthBonusTenthsPercent * TenthsPercentToMultiplier;
 
